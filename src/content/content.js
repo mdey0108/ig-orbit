@@ -96,25 +96,41 @@
     pending.resolve(msg.result);
   });
 
-  function callBridge(action, payload = {}, timeoutMs = 25000) {
-    return new Promise((resolve, reject) => {
+  function callBridge(action, payload = {}, timeoutMs = 45000) {
+    return new Promise((resolve) => {
       bridgeCounter += 1;
       const requestId = `igm_${Date.now()}_${bridgeCounter}`;
       const timer = setTimeout(() => {
         pendingBridgeRequests.delete(requestId);
-        reject(new Error(`Instagram page bridge timeout for ${action}`));
+        resolve({
+          ok: false,
+          status: 0,
+          data: null,
+          rawText: `Instagram page bridge timeout for ${action} (${timeoutMs}ms)`
+        });
       }, timeoutMs);
 
-      pendingBridgeRequests.set(requestId, { resolve, reject, timer });
-      window.postMessage(
-        {
-          source: REQ_SOURCE,
-          requestId,
-          action,
-          payload
-        },
-        window.location.origin
-      );
+      pendingBridgeRequests.set(requestId, { resolve, reject: resolve, timer });
+      try {
+        window.postMessage(
+          {
+            source: REQ_SOURCE,
+            requestId,
+            action,
+            payload
+          },
+          window.location.origin
+        );
+      } catch (err) {
+        clearTimeout(timer);
+        pendingBridgeRequests.delete(requestId);
+        resolve({
+          ok: false,
+          status: 0,
+          data: null,
+          rawText: err instanceof Error ? err.message : String(err)
+        });
+      }
     });
   }
 
@@ -743,6 +759,16 @@
           }
           return { ok: true };
 
+        case MSG.EXEC_UNFOLLOW_STEP: {
+          if (message.cookieAuth) {
+            runtime.lastCookieAuth = message.cookieAuth;
+          }
+          return await callBridge('UNFOLLOW', {
+            userId: message.userId,
+            cookieAuth: runtime.lastCookieAuth
+          });
+        }
+
         case MSG.UNFOLLOW_SINGLE:
           return await handleSingleAction('UNFOLLOW', message);
 
@@ -864,14 +890,22 @@
     }
 
     if (pillBadgeEl) {
-      const res = await getStorage([STORAGE_KEYS.ACTIVE_USER_ID, STORAGE_KEYS.ACCOUNTS_DATA]);
+      const res = await getStorage([
+        STORAGE_KEYS.ACTIVE_USER_ID,
+        STORAGE_KEYS.ACCOUNTS_DATA,
+        STORAGE_KEYS.JOB_STATE
+      ]);
       const activeId = runtime.activeAccountId || res[STORAGE_KEYS.ACTIVE_USER_ID];
       const account = activeId ? res[STORAGE_KEYS.ACCOUNTS_DATA]?.[activeId] : null;
+      const activeJob =
+        runtime.job.status === JOB_STATUS.SCANNING
+          ? runtime.job
+          : (res[STORAGE_KEYS.JOB_STATE] || runtime.job);
 
-      if (runtime.job.status === JOB_STATUS.RUNNING_QUEUE || runtime.job.status === JOB_STATUS.COOLDOWN) {
-        pillBadgeEl.textContent = `${runtime.job.progress.queueCompleted}/${runtime.job.progress.queueTotal}`;
+      if (activeJob.status === JOB_STATUS.RUNNING_QUEUE || activeJob.status === JOB_STATUS.COOLDOWN) {
+        pillBadgeEl.textContent = `${activeJob.progress?.queueCompleted || 0}/${activeJob.progress?.queueTotal || 0}`;
         pillBadgeEl.classList.remove('hidden');
-      } else if (runtime.job.status === JOB_STATUS.SCANNING) {
+      } else if (activeJob.status === JOB_STATUS.SCANNING) {
         pillBadgeEl.textContent = 'Scanning…';
         pillBadgeEl.classList.remove('hidden');
       } else if (account && Array.isArray(account.following) && Array.isArray(account.followers)) {
@@ -885,16 +919,17 @@
     }
   }
 
-  // Reset any stale in-flight job left in storage from a closed/reloaded IG tab
+  // Keep floating pill synced when background.js updates JOB_STATE or ACCOUNTS_DATA
+  chrome.storage.onChanged.addListener((changes) => {
+    if (changes[STORAGE_KEYS.JOB_STATE] || changes[STORAGE_KEYS.ACCOUNTS_DATA]) {
+      updateFloatingPill();
+    }
+  });
+
+  // Reset only stale SCANNING jobs left in storage from a closed/reloaded IG tab
   getStorage([STORAGE_KEYS.JOB_STATE]).then((res) => {
     const prev = res[STORAGE_KEYS.JOB_STATE];
-    if (
-      prev &&
-      (prev.status === JOB_STATUS.SCANNING ||
-        prev.status === JOB_STATUS.RUNNING_QUEUE ||
-        prev.status === JOB_STATUS.COOLDOWN ||
-        prev.status === JOB_STATUS.PAUSED_QUEUE)
-    ) {
+    if (prev && prev.status === JOB_STATUS.SCANNING) {
       setStorage({ [STORAGE_KEYS.JOB_STATE]: createIdleJob() }).catch(() => {});
     }
   });

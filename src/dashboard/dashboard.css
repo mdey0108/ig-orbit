@@ -200,6 +200,11 @@ body {
   gap: 10px;
 }
 
+.job-banner.job-banner-error {
+  border-color: rgba(244, 63, 94, 0.55);
+  background: rgba(244, 63, 94, 0.08);
+}
+
 .job-banner-header {
   display: flex;
   justify-content: space-between;

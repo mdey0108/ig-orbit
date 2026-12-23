@@ -1,6 +1,6 @@
 {
   "name": "ig-orbit",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Local-only Manifest V3 Chrome extension to analyze Instagram followers, find non-followers, protect whitelisted accounts, and batch-unfollow safely with anti-ban pacing.",
   "license": "MIT",
   "author": {

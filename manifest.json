@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "IG Orbit — Instagram Follower & Unfollow Manager",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "author": "Mahesh Kumar Dey",
   "homepage_url": "https://github.com/mdey0108/ig-orbit",
   "description": "Manage your Instagram followers, spot who doesn't follow back, protect whitelisted accounts, and batch-unfollow safely with rate-limit guards.",
@@ -10,7 +10,8 @@
     "storage",
     "tabs",
     "scripting",
-    "cookies"
+    "cookies",
+    "alarms"
   ],
   "host_permissions": [
     "https://www.instagram.com/*",

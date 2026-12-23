@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const BRIDGE_VERSION = '1.0.4';
+  const BRIDGE_VERSION = '1.0.5';
   if (globalThis.__IGM_BRIDGE_VERSION__ === BRIDGE_VERSION) return;
   if (globalThis.__IGM_BRIDGE_LISTENER__) {
     window.removeEventListener('message', globalThis.__IGM_BRIDGE_LISTENER__);
@@ -16,6 +16,7 @@
   let cachedWwwClaim = '';
   let cachedRolloutHash = '';
   let fallbackCsrfToken = '';
+  const cachedDocIds = {};
 
   function getCookie(name) {
     const cookieStr = document.cookie || '';
@@ -175,9 +176,12 @@
   }
 
   async function resolveMutationDocId(moduleName, fallbackId) {
+    if (cachedDocIds[moduleName]) return cachedDocIds[moduleName];
     const mod = await tryRequireLazy(moduleName, 900);
     const id = mod?.params?.id;
-    return id ? String(id) : fallbackId;
+    const resolved = id ? String(id) : fallbackId;
+    cachedDocIds[moduleName] = resolved;
+    return resolved;
   }
 
   function getPolarisViewerFromDom() {
@@ -325,27 +329,45 @@
     }
   }
 
-  async function apiFetchJson(url, options = {}) {
-    const response = await fetch(url, {
-      credentials: 'include',
-      ...options
-    });
-    const claimHeader = response.headers.get('x-ig-set-www-claim');
-    if (claimHeader) {
-      cachedWwwClaim = claimHeader;
+  async function apiFetchJson(url, options = {}, timeoutMs = 12000) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const response = await fetch(url, {
+        credentials: 'include',
+        ...(controller ? { signal: controller.signal } : {}),
+        ...options
+      });
+      const claimHeader = response.headers.get('x-ig-set-www-claim');
+      if (claimHeader) {
+        cachedWwwClaim = claimHeader;
+      }
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      const rawText = await response.text();
+      const data = parseInstagramJson(rawText);
+      return {
+        ok: response.ok,
+        status: response.status,
+        contentType,
+        redirected: Boolean(response.redirected),
+        responseUrl: response.url || url,
+        data,
+        rawText: rawText ? rawText.slice(0, 400) : ''
+      };
+    } catch (err) {
+      const aborted = err && err.name === 'AbortError';
+      return {
+        ok: false,
+        status: 0,
+        contentType: '',
+        redirected: false,
+        responseUrl: url,
+        data: null,
+        rawText: aborted ? `Request timeout after ${timeoutMs}ms` : (err?.message || String(err))
+      };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
-    const contentType = (response.headers.get('content-type') || '').toLowerCase();
-    const rawText = await response.text();
-    const data = parseInstagramJson(rawText);
-    return {
-      ok: response.ok,
-      status: response.status,
-      contentType,
-      redirected: Boolean(response.redirected),
-      responseUrl: response.url || url,
-      data,
-      rawText: rawText ? rawText.slice(0, 400) : ''
-    };
   }
 
   function formatViewerUser(raw, fallbackId) {

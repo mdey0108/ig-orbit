@@ -336,9 +336,16 @@
     }
 
     els.jobBanner.classList.remove('hidden');
+    els.jobBanner.classList.toggle('job-banner-error', job.status === JOB_STATUS.ERROR_STOPPED);
     els.jobBannerMessage.textContent = job.message || '';
 
     const p = job.progress || {};
+    const liveCooldownSec = p.cooldownUntil
+      ? Math.max(0, Math.ceil((p.cooldownUntil - Date.now()) / 1000))
+      : (p.cooldownRemainingSec || 0);
+    const liveNextSec = p.nextActionAt
+      ? Math.max(0, Math.ceil((p.nextActionAt - Date.now()) / 1000))
+      : (p.nextActionInSec || 0);
     if (job.status === JOB_STATUS.SCANNING) {
       els.jobBannerTitle.textContent = 'Scanning Your Followers & Following…';
       const fetched = (p.followingFetched || 0) + (p.followersFetched || 0);
@@ -369,13 +376,13 @@
       } else if (job.status === JOB_STATUS.COOLDOWN) {
         els.jobBannerTitle.textContent = `Safety Cooldown Break (${done} / ${total})`;
         els.btnQueuePauseResume.textContent = 'Pause';
-        els.jobBannerTimer.textContent = `Resumes in ${p.cooldownRemainingSec || 0}s`;
+        els.jobBannerTimer.textContent = `Resumes in ${liveCooldownSec}s`;
         els.jobBannerTimer.classList.remove('hidden');
       } else {
         els.jobBannerTitle.textContent = `Safe Batch Unfollowing (${done} / ${total})`;
         els.btnQueuePauseResume.textContent = 'Pause';
-        if (p.nextActionInSec > 0) {
-          els.jobBannerTimer.textContent = `Next in ${p.nextActionInSec}s`;
+        if (liveNextSec > 0) {
+          els.jobBannerTimer.textContent = `Next in ${liveNextSec}s`;
           els.jobBannerTimer.classList.remove('hidden');
         } else {
           els.jobBannerTimer.classList.add('hidden');
@@ -1105,6 +1112,13 @@
   chrome.storage.onChanged.addListener(() => {
     syncStorageState(null, true);
   });
+
+  // Keep banner countdown smoothly synced every 500ms while a queue is actively waiting
+  setInterval(() => {
+    if (!document.hidden && isJobBusy(state.liveStatus.job)) {
+      renderJobBanner();
+    }
+  }, 500);
 
   // Periodic lightweight refresh so Instagram tab connection status stays fresh without interrupting active jobs
   setInterval(() => {

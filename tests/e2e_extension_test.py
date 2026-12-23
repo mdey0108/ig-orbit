@@ -16,7 +16,7 @@ MOCK_VIEWER = {
     "full_name": "Mahesh Demo",
     "profile_pic_url": "",
     "follower_count": 3,
-    "following_count": 5,
+    "following_count": 6,
     "is_private": False,
     "is_verified": False,
 }
@@ -32,6 +32,7 @@ MOCK_FOLLOWING = [
     {"pk": "202", "username": "rahul_fit", "full_name": "Rahul Verma", "is_verified": False, "is_private": True},
     {"pk": "301", "username": "ghost_brand", "full_name": "Ghost Brand Official", "is_verified": True, "is_private": False},
     {"pk": "302", "username": "no_followback_1", "full_name": "Inactive Account", "is_verified": False, "is_private": False},
+    {"pk": "304", "username": "no_followback_2", "full_name": "Second Inactive", "is_verified": False, "is_private": False},
     {"pk": "303", "username": "close_friend_keep", "full_name": "Close Friend", "is_verified": False, "is_private": True},
 ]
 
@@ -114,7 +115,7 @@ window.require = function(name) {
                                     "full_name": "Mahesh Demo",
                                     "profile_pic_url": "",
                                     "edge_followed_by": {"count": 3},
-                                    "edge_follow": {"count": 5},
+                                    "edge_follow": {"count": 6},
                                     "is_private": False,
                                     "is_verified": False,
                                 }
@@ -165,7 +166,7 @@ window.require = function(name) {
                     lsd = post_data.get("lsd", [""])[0]
                     vars_json = json.loads(post_data.get("variables", ["{}"])[0])
                     target_id = str(vars_json.get("target_user_id") or vars_json.get("user_id") or "")
-                    if friendly == "usePolarisUnfollowMutation" and target_id == "302":
+                    if friendly == "usePolarisUnfollowMutation" and target_id in ("302", "304"):
                         assert doc_id == "999888777666555", f"Expected live doc_id, got {doc_id}"
                         assert fb_dtsg == "mock_dtsg_tok", f"Expected fb_dtsg, got {fb_dtsg}"
                         assert lsd == "mock_lsd_tok", f"Expected lsd, got {lsd}"
@@ -253,10 +254,10 @@ window.require = function(name) {
             )
             popup_page.click("#btnScan")
             popup_page.wait_for_function(
-                "() => document.getElementById('statNotBack')?.textContent === '3'",
+                "() => document.getElementById('statNotBack')?.textContent === '4'",
                 timeout=15000,
             )
-            print("Popup scan completed: Following=5, Followers=3, Not Back=3")
+            print("Popup scan completed: Following=6, Followers=3, Not Back=4")
             popup_page.locator(".popup-shell").screenshot(path=os.path.join(DOCS_SHOT_DIR, "popup.png"))
             popup_page.screenshot(path=os.path.join(ARTIFACT_DIR, "popup_scanned.png"))
 
@@ -264,13 +265,13 @@ window.require = function(name) {
             dash_page = context.new_page()
             dash_page.goto(f"chrome-extension://{ext_id}/src/dashboard/dashboard.html", wait_until="domcontentloaded")
             dash_page.wait_for_function(
-                "() => document.getElementById('kpiNotBack')?.textContent === '3'",
+                "() => document.getElementById('kpiNotBack')?.textContent === '4'",
                 timeout=8000,
             )
 
             # Protect close_friend_keep (303) via row Protect button
             rows = dash_page.locator(".user-row")
-            assert rows.count() == 3, f"Expected 3 non-followers, got {rows.count()}"
+            assert rows.count() == 4, f"Expected 4 non-followers, got {rows.count()}"
             close_row = dash_page.locator(".user-row", has_text="@close_friend_keep")
             close_row.get_by_role("button", name="Protect").click()
             dash_page.wait_for_function(
@@ -285,10 +286,10 @@ window.require = function(name) {
             dash_page.fill("#setMaxDelaySec", "2")
             dash_page.click("#btnSaveSettings")
 
-            # Select All (skips whitelisted 303 and verified 301 because skipVerified is ON)
+            # Select All (skips whitelisted 303 and verified 301, selects 302 and 304)
             dash_page.click("#btnSelectAll")
             btn_text = dash_page.locator("#btnBulkUnfollow").text_content()
-            assert "Unfollow Selected (1)" in btn_text, f"Expected 1 eligible selected, got {btn_text}"
+            assert "Unfollow Selected (2)" in btn_text, f"Expected 2 eligible selected, got {btn_text}"
 
             dash_page.set_viewport_size({"width": 1280, "height": 840})
             dash_page.screenshot(path=os.path.join(DOCS_SHOT_DIR, "dashboard.png"))
@@ -304,21 +305,24 @@ window.require = function(name) {
             dash_page.wait_for_selector("#aboutModal", state="hidden")
             print("About & creator branding dialog verified")
 
-            # Confirm and execute safe bulk unfollow for @no_followback_1 (302)
+            # Confirm and execute safe multi-account bulk unfollow (302 -> 2s timer -> 304)
             calls_before_queue = len(profile_info_calls)
             dash_page.click("#btnBulkUnfollow")
             dash_page.wait_for_selector("#confirmModal:not(.hidden)")
             dash_page.click("#btnStartBulkConfirmed")
 
+            # Verify timer shows and then advances automatically to complete all 2 unfollows
             dash_page.wait_for_function(
                 "() => document.getElementById('kpiNotBack')?.textContent === '2'",
-                timeout=12000,
+                timeout=16000,
             )
-            assert unfollowed_ids == [("graphql", "302")], f"Expected [('graphql', '302')], got {unfollowed_ids}"
+            assert unfollowed_ids == [("graphql", "302"), ("graphql", "304")], (
+                f"Expected multi-account queue [('graphql', '302'), ('graphql', '304')], got {unfollowed_ids}"
+            )
             assert len(profile_info_calls) == calls_before_queue, (
                 f"Expected zero web_profile_info calls during unfollow queue, got {len(profile_info_calls) - calls_before_queue}"
             )
-            print("Safe bulk unfollow verified via /api/graphql (usePolarisUnfollowMutation with live doc_id & DTSG/LSD) and zero GET_VIEWER spam")
+            print("Multi-account bulk unfollow verified across live countdown timer (302 -> 304) with zero GET_VIEWER spam")
 
             # Switch to Fans tab and Follow Back @arjun_fan (203)
             dash_page.locator(".tab-btn[data-tab='fans']").click()
@@ -342,9 +346,9 @@ window.require = function(name) {
 
             # Check Activity Log tab
             dash_page.locator(".tab-btn[data-tab='logs']").click()
-            assert dash_page.locator(".log-row").count() == 3, "Expected 3 activity log entries"
+            assert dash_page.locator(".log-row").count() == 4, "Expected 4 activity log entries"
             dash_page.screenshot(path=os.path.join(ARTIFACT_DIR, "dashboard_logs.png"))
-            print("Activity log verified (3 entries)")
+            print("Activity log verified (4 entries)")
 
             context.close()
     print("ALL E2E CHROMIUM EXTENSION TESTS PASSED!")
