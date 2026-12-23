@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>IG Orbit</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="popup-shell">
+    <header class="header">
+      <div class="brand">
+        <span class="brand-orb"></span>
+        <div>
+          <h1>IG Orbit</h1>
+          <p class="subtitle">Follower & Unfollow Manager</p>
+        </div>
+      </div>
+      <span id="connectionPill" class="pill pill-muted">Checking…</span>
+    </header>
+
+    <section id="accountCard" class="card account-card hidden">
+      <div id="avatarSlot" class="avatar-slot"></div>
+      <div class="account-meta">
+        <div id="accountUsername" class="account-username">@username</div>
+        <div id="accountSub" class="account-sub">Not scanned yet</div>
+      </div>
+    </section>
+
+    <section id="noticeBanner" class="notice hidden"></section>
+
+    <section class="stats-grid">
+      <div class="stat-box">
+        <span class="stat-label">Following</span>
+        <strong id="statFollowing" class="stat-value">—</strong>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Followers</span>
+        <strong id="statFollowers" class="stat-value">—</strong>
+      </div>
+      <div class="stat-box stat-highlight">
+        <span class="stat-label">Not Back</span>
+        <strong id="statNotBack" class="stat-value">—</strong>
+      </div>
+    </section>
+
+    <section id="jobCard" class="card job-card hidden">
+      <div class="job-top">
+        <span id="jobTitle" class="job-title">Running…</span>
+        <span id="jobCounter" class="job-counter"></span>
+      </div>
+      <div class="progress-track">
+        <div id="jobProgressBar" class="progress-fill"></div>
+      </div>
+      <div id="jobMessage" class="job-message"></div>
+      <div class="job-controls">
+        <button id="btnPauseResume" class="btn btn-sm btn-ghost hidden" type="button">Pause</button>
+        <button id="btnStopJob" class="btn btn-sm btn-danger" type="button">Stop</button>
+      </div>
+    </section>
+
+    <section class="actions">
+      <button id="btnOpenDashboard" class="btn btn-primary" type="button">
+        Open Follower Dashboard
+      </button>
+      <div class="action-row">
+        <button id="btnScan" class="btn btn-secondary" type="button">
+          Scan Followers
+        </button>
+        <button id="btnOpenIg" class="btn btn-ghost" type="button">
+          Instagram
+        </button>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span id="dailySafetyText">Daily safety: 0 / 75</span>
+      <a
+        class="creator-link"
+        href="https://github.com/mdey0108/ig-orbit"
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Built by Mahesh Kumar Dey (@mdey0108)"
+      >
+        By Mahesh Kumar Dey
+      </a>
+    </footer>
+  </div>
+
+  <script src="../shared/constants.js"></script>
+  <script src="../shared/logic.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

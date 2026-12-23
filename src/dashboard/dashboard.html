@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>IG Orbit — Instagram Follower Manager</title>
+  <link rel="stylesheet" href="dashboard.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-orb"></span>
+          <div>
+            <h1>IG Orbit</h1>
+            <span class="brand-tag">Instagram Follower & Unfollow Studio</span>
+          </div>
+        </div>
+        <select id="accountSelect" class="select account-select hidden" aria-label="Select Instagram Account"></select>
+        <span id="connectionStatus" class="status-pill status-muted">Checking Instagram tab…</span>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="lastScanLabel" class="last-scan">Not scanned yet</span>
+        <button id="btnScanNow" class="btn btn-primary" type="button">Scan Followers</button>
+        <button id="btnStopScan" class="btn btn-danger hidden" type="button">Stop Scan</button>
+        <button id="btnOpenSettings" class="btn btn-ghost" type="button">Settings</button>
+        <button id="btnOpenAbout" class="btn btn-ghost" type="button">About</button>
+        <button id="btnOpenInstagram" class="btn btn-secondary" type="button">Open Instagram</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section class="kpi-grid" aria-label="Account summary">
+        <button class="kpi-card kpi-highlight" data-tab="notFollowingBack" type="button">
+          <span class="kpi-label">Not Following Back</span>
+          <strong id="kpiNotBack" class="kpi-value">—</strong>
+          <span class="kpi-sub">Click to review & unfollow</span>
+        </button>
+        <button class="kpi-card" data-tab="following" type="button">
+          <span class="kpi-label">Following</span>
+          <strong id="kpiFollowing" class="kpi-value">—</strong>
+          <span class="kpi-sub">Accounts you follow</span>
+        </button>
+        <button class="kpi-card" data-tab="followers" type="button">
+          <span class="kpi-label">Followers</span>
+          <strong id="kpiFollowers" class="kpi-value">—</strong>
+          <span class="kpi-sub">People following you</span>
+        </button>
+        <button class="kpi-card" data-tab="mutuals" type="button">
+          <span class="kpi-label">Mutuals</span>
+          <strong id="kpiMutuals" class="kpi-value">—</strong>
+          <span class="kpi-sub">You follow each other</span>
+        </button>
+        <button class="kpi-card" data-tab="fans" type="button">
+          <span class="kpi-label">Fans</span>
+          <strong id="kpiFans" class="kpi-value">—</strong>
+          <span class="kpi-sub">Follow you, you don't</span>
+        </button>
+        <button class="kpi-card" data-tab="whitelisted" type="button">
+          <span class="kpi-label">Whitelisted</span>
+          <strong id="kpiWhitelisted" class="kpi-value">—</strong>
+          <span class="kpi-sub">Protected from bulk unfollow</span>
+        </button>
+      </section>
+
+      <section id="jobBanner" class="job-banner hidden">
+        <div class="job-banner-header">
+          <div>
+            <div id="jobBannerTitle" class="job-banner-title">Working…</div>
+            <div id="jobBannerMessage" class="job-banner-message"></div>
+          </div>
+          <div class="job-banner-controls">
+            <span id="jobBannerTimer" class="job-timer hidden"></span>
+            <button id="btnQueuePauseResume" class="btn btn-secondary btn-sm hidden" type="button">Pause</button>
+            <button id="btnQueueStop" class="btn btn-danger btn-sm" type="button">Stop</button>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div id="jobBannerProgress" class="progress-fill"></div>
+        </div>
+      </section>
+
+      <section id="alertBanner" class="alert-banner hidden"></section>
+
+      <section class="panel">
+        <div class="tabs-bar">
+          <div class="tabs-list" role="tablist">
+            <button class="tab-btn active" data-tab="notFollowingBack" role="tab" type="button">
+              Not Following Back <span id="badgeNotBack" class="tab-count">0</span>
+            </button>
+            <button class="tab-btn" data-tab="mutuals" role="tab" type="button">
+              Mutuals <span id="badgeMutuals" class="tab-count">0</span>
+            </button>
+            <button class="tab-btn" data-tab="fans" role="tab" type="button">
+              Fans <span id="badgeFans" class="tab-count">0</span>
+            </button>
+            <button class="tab-btn" data-tab="following" role="tab" type="button">
+              All Following <span id="badgeFollowing" class="tab-count">0</span>
+            </button>
+            <button class="tab-btn" data-tab="followers" role="tab" type="button">
+              All Followers <span id="badgeFollowers" class="tab-count">0</span>
+            </button>
+            <button class="tab-btn" data-tab="whitelisted" role="tab" type="button">
+              Whitelisted <span id="badgeWhitelisted" class="tab-count">0</span>
+            </button>
+            <button class="tab-btn" data-tab="logs" role="tab" type="button">
+              Activity Log <span id="badgeLogs" class="tab-count">0</span>
+            </button>
+          </div>
+          <div class="daily-pill" id="dailyCapPill" title="Unfollows performed today vs safety limit">
+            Today: 0 / 75 unfollows
+          </div>
+        </div>
+
+        <div id="listToolbar" class="toolbar">
+          <div class="toolbar-left">
+            <input
+              id="searchInput"
+              class="input search-input"
+              type="search"
+              placeholder="Search @username or name…"
+              autocomplete="off"
+            />
+            <label class="chip-toggle">
+              <input id="chkHideWhitelisted" type="checkbox" />
+              <span>Hide Whitelisted</span>
+            </label>
+            <label class="chip-toggle">
+              <input id="chkHideVerified" type="checkbox" />
+              <span>Hide Verified</span>
+            </label>
+            <label class="chip-toggle">
+              <input id="chkHidePrivate" type="checkbox" />
+              <span>Hide Private</span>
+            </label>
+            <select id="sortSelect" class="select" aria-label="Sort users">
+              <option value="default">Sort: Instagram Order</option>
+              <option value="username_asc">Username: A → Z</option>
+              <option value="username_desc">Username: Z → A</option>
+              <option value="name_asc">Display Name: A → Z</option>
+            </select>
+          </div>
+
+          <div class="toolbar-right">
+            <div id="selectionControls" class="selection-controls">
+              <button id="btnSelectTop25" class="btn btn-ghost btn-sm" type="button">Select Top 25</button>
+              <button id="btnSelectTop50" class="btn btn-ghost btn-sm" type="button">Select Top 50</button>
+              <button id="btnSelectAll" class="btn btn-ghost btn-sm" type="button">Select All</button>
+              <button id="btnClearSelection" class="btn btn-ghost btn-sm" type="button">Clear</button>
+            </div>
+            <button id="btnBulkWhitelist" class="btn btn-secondary btn-sm" type="button" disabled>
+              Protect Selected
+            </button>
+            <button id="btnExportCsv" class="btn btn-ghost btn-sm" type="button">
+              Export CSV
+            </button>
+            <button id="btnBulkUnfollow" class="btn btn-danger btn-sm" type="button" disabled>
+              Unfollow Selected (0)
+            </button>
+          </div>
+        </div>
+
+        <div id="logToolbar" class="toolbar hidden">
+          <div class="toolbar-left">
+            <span class="toolbar-info">Recent local follow & unfollow history (stored only in your browser)</span>
+          </div>
+          <div class="toolbar-right">
+            <button id="btnClearLogs" class="btn btn-ghost btn-sm" type="button">Clear Activity Log</button>
+          </div>
+        </div>
+
+        <div id="tableStatusStrip" class="status-strip"></div>
+
+        <div id="listContainer" class="list-container"></div>
+
+        <div id="paginationFooter" class="pagination-footer hidden">
+          <span id="paginationInfo" class="pagination-info"></span>
+          <div class="pagination-btns">
+            <button id="btnShowMore" class="btn btn-secondary btn-sm" type="button">Show 100 more</button>
+            <button id="btnShowAll" class="btn btn-ghost btn-sm" type="button">Show all</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>IG Orbit v1.0.4 · 100% Local &amp; Open Source</span>
+      <span class="footer-credit">
+        Crafted by <strong>Mahesh Kumar Dey</strong> ·
+        <a href="https://github.com/mdey0108/ig-orbit" target="_blank" rel="noopener noreferrer">GitHub</a>
+        ·
+        <a href="https://mdey0108.github.io" target="_blank" rel="noopener noreferrer">Portfolio</a>
+      </span>
+    </footer>
+  </div>
+
+  <!-- Bulk Unfollow Confirmation Modal -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="confirmTitle">Confirm Safe Bulk Unfollow</h2>
+        <button id="btnCloseConfirm" class="icon-btn" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmSummary" class="modal-lead"></p>
+        <div class="safety-summary">
+          <div class="safety-row">
+            <span>Accounts to unfollow</span>
+            <strong id="confirmCount">0</strong>
+          </div>
+          <div class="safety-row">
+            <span>Protected / skipped</span>
+            <strong id="confirmSkipped">0</strong>
+          </div>
+          <div class="safety-row">
+            <span>Pacing preset</span>
+            <strong id="confirmPreset">Balanced</strong>
+          </div>
+          <div class="safety-row">
+            <span>Estimated safe duration</span>
+            <strong id="confirmEta">~0s</strong>
+          </div>
+          <div class="safety-row">
+            <span>Remaining daily cap</span>
+            <strong id="confirmDailyRemaining">75</strong>
+          </div>
+        </div>
+        <p class="modal-note">
+          IG Orbit automatically pauses between requests and takes periodic cooldown breaks so your Instagram account stays safe. You can pause or stop at any moment.
+        </p>
+      </div>
+      <div class="modal-footer modal-footer-split">
+        <span class="modal-brand-tag">IG Orbit by Mahesh Kumar Dey</span>
+        <div class="modal-footer-actions">
+          <button id="btnCancelConfirm" class="btn btn-ghost" type="button">Cancel</button>
+          <button id="btnStartBulkConfirmed" class="btn btn-danger" type="button">Start Safe Bulk Unfollow</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2 id="settingsTitle">Safety & Pacing Settings</h2>
+        <button id="btnCloseSettings" class="icon-btn" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body settings-body">
+        <div class="setting-group">
+          <label class="setting-label">Safety Pacing Preset</label>
+          <div class="preset-grid" id="presetGrid">
+            <button class="preset-card" data-preset="ultra_safe" type="button">
+              <strong>Ultra Safe</strong>
+              <span>8–14s delay · 60s break / 10</span>
+            </button>
+            <button class="preset-card" data-preset="balanced" type="button">
+              <strong>Balanced (Recommended)</strong>
+              <span>5–9s delay · 45s break / 15</span>
+            </button>
+            <button class="preset-card" data-preset="fast_caution" type="button">
+              <strong>Brisk</strong>
+              <span>3–6s delay · 35s break / 20</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="setting-grid">
+          <label class="field">
+            <span>Min Delay (seconds)</span>
+            <input id="setMinDelaySec" class="input" type="number" min="2" max="60" />
+          </label>
+          <label class="field">
+            <span>Max Delay (seconds)</span>
+            <input id="setMaxDelaySec" class="input" type="number" min="3" max="120" />
+          </label>
+          <label class="field">
+            <span>Cooldown Every (unfollows)</span>
+            <input id="setBatchSize" class="input" type="number" min="5" max="50" />
+          </label>
+          <label class="field">
+            <span>Cooldown Break (seconds)</span>
+            <input id="setCooldownSec" class="input" type="number" min="10" max="300" />
+          </label>
+          <label class="field">
+            <span>Daily Safety Cap (unfollows/day)</span>
+            <input id="setDailyLimit" class="input" type="number" min="10" max="300" />
+          </label>
+        </div>
+
+        <div class="setting-toggles">
+          <label class="toggle-row">
+            <input id="setSkipVerified" type="checkbox" />
+            <span>
+              <strong>Protect Verified Accounts on Bulk Select</strong>
+              <small>Verified creators & brands are automatically skipped unless manually unfollowed row-by-row.</small>
+            </span>
+          </label>
+          <label class="toggle-row">
+            <input id="setFloatingBtn" type="checkbox" />
+            <span>
+              <strong>Show Floating "IG Orbit" Quick Button on instagram.com</strong>
+              <small>Adds an unobtrusive shortcut pill in the bottom-right corner of Instagram.</small>
+            </span>
+          </label>
+        </div>
+
+        <div class="danger-zone">
+          <div>
+            <strong>Reset Cached Scan Data</strong>
+            <p>Clears locally cached follower lists for the current account (does not clear your whitelist).</p>
+          </div>
+          <button id="btnClearCache" class="btn btn-ghost btn-sm" type="button">Clear Scan Cache</button>
+        </div>
+      </div>
+      <div class="modal-footer modal-footer-split">
+        <span class="modal-brand-tag">Built by Mahesh Kumar Dey (@mdey0108)</span>
+        <div class="modal-footer-actions">
+          <button id="btnCancelSettings" class="btn btn-ghost" type="button">Cancel</button>
+          <button id="btnSaveSettings" class="btn btn-primary" type="button">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- About & Creator Modal -->
+  <div id="aboutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="aboutTitle">About IG Orbit</h2>
+        <button id="btnCloseAbout" class="icon-btn" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="creator-hero">
+          <img class="creator-logo" src="../../icons/icon128.png" alt="IG Orbit logo" />
+          <div>
+            <h3>IG Orbit <span class="version-badge">v1.0.4</span></h3>
+            <p class="creator-byline">Created by <strong>Mahesh Kumar Dey</strong></p>
+            <p class="creator-handle">@mdey0108 · Open-Source Chrome Extension</p>
+          </div>
+        </div>
+        <p class="modal-note">
+          IG Orbit helps you inspect your Instagram followers, discover who doesn't follow back, protect close connections, and run paced batch unfollows directly from your browser—with zero external servers and zero password storage.
+        </p>
+        <div class="creator-links">
+          <a class="btn btn-primary btn-sm link-btn" href="https://github.com/mdey0108/ig-orbit" target="_blank" rel="noopener noreferrer">
+            GitHub Repository
+          </a>
+          <a class="btn btn-secondary btn-sm link-btn" href="https://github.com/mdey0108" target="_blank" rel="noopener noreferrer">
+            GitHub Profile
+          </a>
+          <a class="btn btn-ghost btn-sm link-btn" href="https://mdey0108.github.io" target="_blank" rel="noopener noreferrer">
+            Portfolio
+          </a>
+        </div>
+      </div>
+      <div class="modal-footer modal-footer-split">
+        <span class="modal-brand-tag">MIT License · Privacy-First</span>
+        <button id="btnDoneAbout" class="btn btn-secondary btn-sm" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="../shared/constants.js"></script>
+  <script src="../shared/logic.js"></script>
+  <script src="dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+{
+  "name": "ig-orbit",
+  "version": "1.0.4",
+  "description": "Local-only Manifest V3 Chrome extension to analyze Instagram followers, find non-followers, protect whitelisted accounts, and batch-unfollow safely with anti-ban pacing.",
+  "license": "MIT",
+  "author": {
+    "name": "Mahesh Kumar Dey",
+    "url": "https://github.com/mdey0108"
+  },
+  "homepage": "https://github.com/mdey0108/ig-orbit#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mdey0108/ig-orbit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mdey0108/ig-orbit/issues"
+  },
+  "keywords": [
+    "chrome-extension",
+    "manifest-v3",
+    "instagram",
+    "followers",
+    "unfollow-manager",
+    "privacy-first"
+  ],
+  "scripts": {
+    "test": "node --test tests/logic.test.js",
+    "check": "node -e \"const fs=require('fs'),cp=require('child_process'),p=require('path');function walk(d){for(const f of fs.readdirSync(d,{withFileTypes:true})){const fp=p.join(d,f.name);if(f.isDirectory())walk(fp);else if(f.name.endsWith('.js'))cp.execFileSync(process.execPath,['--check',fp],{stdio:'inherit'})}}walk('src');\""
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

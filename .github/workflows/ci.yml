@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Check JS syntax across src/
+        run: npm run check
+
+      - name: Validate manifest.json & MV3 CSP hygiene
+        run: |
+          node -e "
+            const fs = require('fs');
+            const path = require('path');
+            const m = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+            if (m.manifest_version !== 3) throw new Error('Expected MV3');
+            const paths = [
+              m.background.service_worker,
+              m.action.default_popup,
+              ...Object.values(m.icons),
+              ...Object.values(m.action.default_icon),
+              ...m.content_scripts.flatMap((c) => c.js)
+            ];
+            for (const p of paths) {
+              if (!fs.existsSync(p)) throw new Error('Missing manifest asset: ' + p);
+            }
+            for (const html of ['src/popup/popup.html', 'src/dashboard/dashboard.html']) {
+              const txt = fs.readFileSync(html, 'utf8');
+              if (/<script(?![^>]*src=)/i.test(txt)) throw new Error('Inline script in ' + html);
+              if (/\son[a-z]+\s*=/i.test(txt)) throw new Error('Inline event handler in ' + html);
+            }
+            console.log('Validated manifest v' + m.version + ' and', new Set(paths).size, 'unique assets.');
+          "
